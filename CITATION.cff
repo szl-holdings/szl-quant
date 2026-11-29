@@ -26,7 +26,12 @@ keywords:
 - szl-holdings
 - javascript
 - quantitative-finance
-identifiers:
-- type: doi
-  value: 10.5281/zenodo.24239896
-  description: Concept DOI for the canonical Ouroboros Thesis (always resolves to the latest version)
+references:
+  - type: report
+    title: "SZL Holdings Ouroboros Thesis"
+    authors:
+      - family-names: Lutar
+        given-names: Stephen P.
+        name-suffix: Jr.
+        orcid: "https://orcid.org/0009-0001-0110-4173"
+    doi: 10.5281/zenodo.19944926
