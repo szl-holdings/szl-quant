@@ -61,7 +61,8 @@
  */
 import { createHash, createPublicKey, verify as edVerify } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const GOOD_VERDICTS = new Set(['PREFIX_OK', 'ROOTS_EQUAL']);
 const OBS_RE = /^obs_(\d{4})_\d+\.observation\.json$/;
@@ -265,7 +266,7 @@ export function runDivergenceAlarm({ rootDir, engineKeyPin, rekorPub, observerPu
 
 // ---- CLI (only runs when this file is executed directly, not on import) ----
 function usage() {
-  console.error('usage: node verify/divergence-alarm.mjs --witness <ledgerRoot> [--pubkey keys/engine_pubkey.json] [--rekor-pubkey keys/rekor_pubkey.pem] [--observer-pubkey keys/observer_pubkey.json] [--rotations verify/authorized-rotations.json]');
+  console.error('usage: node verify/divergence-alarm.mjs --witness <ledgerRoot> [--pubkey keys/engine_pubkey.json] [--rekor-pubkey keys/rekor_pubkey.pem] [--observer-pubkey keys/observer_pubkey.json] [--rotations <path>] (default: authorized-rotations.json next to this script)');
   process.exit(2);
 }
 
@@ -275,7 +276,7 @@ function main() {
   let pubkeyPath = 'keys/engine_pubkey.json';
   let rekorPubPath = 'keys/rekor_pubkey.pem';
   let observerPubPath = 'keys/observer_pubkey.json';
-  let rotationsPath = 'verify/authorized-rotations.json';
+  let rotationsPath = join(dirname(fileURLToPath(import.meta.url)), 'authorized-rotations.json');
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--witness') rootDir = args[++i];
     else if (args[i] === '--pubkey') pubkeyPath = args[++i];
