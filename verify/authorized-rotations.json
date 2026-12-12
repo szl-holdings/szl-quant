@@ -1,0 +1,14 @@
+{
+  "kind": "szl-quant-authorized-shard-rotations",
+  "v": 1,
+  "note": "Rekor public instance rotates its active shard roughly yearly (docs.sigstore.dev/logging/sharding: one active tree; old shards stay queryable). Each entry records an ADJUDICATED rotation. A SHARD_ROTATED gossip observation whose engine and live checkpoint origins match an entry is accounted as AUTHORIZED_ROTATION (counted, printed, never silenced). Any other non-GOOD verdict stays a loud alarm. Add entries only by reviewed PR carrying adjudication evidence.",
+  "rotations": [
+    {
+      "adjudicatedAtIso": "2026-12-12T03:00:00Z",
+      "observedFromIso": "2026-12-11T14:22:00Z",
+      "engineOrigin": "rekor.sigstore.dev - 1193050959916656506",
+      "liveOrigin": "rekor.sigstore.dev - 4550998590437189948",
+      "evidence": "HF SZLHOLDINGS/wave-logs mesh/2026-12-12/ouroboros/lap201c-shardrot-adjudication/ commit 673db8ad77bfefb826e3c238524e82d637bf7085 — three independent vantage points (engine old-shard checkpoint frozen at treeSize 4224708627; observer + independent device probe both see the new shard growing); log signing key unchanged (pinned rekor_pubkey.pem verifies the new shard); 586/589 observations PREFIX_OK, 3 SHARD_ROTATED, zero split-view"
+    }
+  ]
+}
