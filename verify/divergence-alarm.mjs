@@ -47,6 +47,15 @@
  * (e.g. a checkout of this repo's `ledger` branch) — the same shape
  * verify.mjs's --witness flag expects.
  *
+ *   - A SHARD_ROTATED observation whose engine and live checkpoint
+ *     origins match the checked-in authorized-rotation registry
+ *     (verify/authorized-rotations.json — entries added ONLY by reviewed
+ *     PR carrying adjudication evidence) is counted and printed loudly as
+ *     AUTHORIZED_ROTATION: accounted, never silenced. Every other
+ *     non-GOOD verdict remains a loud alarm. A missing registry file means
+ *     zero authorized rotations (previous behavior); a malformed registry
+ *     is a setup failure (fail closed).
+ *
  * Exit codes: 0 = no divergence found; 1 = divergence found or a
  * verification failure occurred; 2 = usage/setup error.
  */
@@ -62,6 +71,21 @@ const GOSSIP_PREDICATE = 'https://szl.holdings/quant/gossip-observation/v1';
 
 const sha256Hex = (b) => createHash('sha256').update(b).digest('hex');
 const pae = (t, body) => Buffer.concat([Buffer.from(`DSSEv1 ${Buffer.byteLength(t)} ${t} ${body.length} `, 'utf8'), body]);
+
+/** Load the authorized-rotation registry. Absent file = [] (nothing authorized,
+ *  fail-closed previous behavior). Malformed = throw (setup failure). */
+function loadAuthorizedRotations(path) {
+  let raw;
+  try { raw = readFileSync(path, 'utf8'); } catch { return []; }
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed?.rotations)) throw new Error('authorized-rotations registry must carry a rotations array');
+  for (const r of parsed.rotations) {
+    if (typeof r?.engineOrigin !== 'string' || typeof r?.liveOrigin !== 'string' || typeof r?.adjudicatedAtIso !== 'string') {
+      throw new Error('authorized-rotations entry missing engineOrigin/liveOrigin/adjudicatedAtIso');
+    }
+  }
+  return parsed.rotations;
+}
 
 // ── RFC 6962 primitives (self-contained; kept in lockstep with src/witness.mjs by hand) ──
 function nodeHash(l, r) { return createHash('sha256').update(Buffer.concat([Buffer.from([0x01]), l, r])).digest(); }
@@ -141,10 +165,11 @@ function noteFields(text) {
  * Run the alarm. Pure-ish: reads only from disk (rootDir), returns a
  * report object; the CLI below turns that into exit codes and text.
  */
-export function runDivergenceAlarm({ rootDir, engineKeyPin, rekorPub, observerPub, observerKeyId }) {
+export function runDivergenceAlarm({ rootDir, engineKeyPin, rekorPub, observerPub, observerKeyId, authorizedRotations = [] }) {
   const wDir = join(rootDir, 'witness');
   const gDir = join(wDir, 'gossip');
   const alarms = [];
+  const authorized = [];
   const notes = [];
   let obsNames = [];
   try { obsNames = readdirSync(gDir).filter((n) => OBS_RE.test(n)).sort(); } catch { /* no gossip dir yet */ }
@@ -211,7 +236,12 @@ export function runDivergenceAlarm({ rootDir, engineKeyPin, rekorPub, observerPu
     checked += 1;
     census[s.verdict] = (census[s.verdict] ?? 0) + 1;
     if (!GOOD_VERDICTS.has(s.verdict)) {
-      alarms.push(`${n}: ALARMING verdict ${s.verdict} at head seq ${s.ledger?.headSeq} (observed ${s.observedAtIso})`);
+      const rot = authorizedRotations.find((r) => s.verdict === 'SHARD_ROTATED' && r.engineOrigin === s.engineCheckpoint?.origin && r.liveOrigin === s.liveCheckpoint?.origin);
+      if (rot) {
+        authorized.push(`${n}: AUTHORIZED_ROTATION — adjudicated ${rot.adjudicatedAtIso}: engine shard ${s.engineCheckpoint?.origin} -> live shard ${s.liveCheckpoint?.origin} (observed ${s.observedAtIso}) — accounted, not silenced`);
+      } else {
+        alarms.push(`${n}: ALARMING verdict ${s.verdict} at head seq ${s.ledger?.headSeq} (observed ${s.observedAtIso})`);
+      }
     }
     cps.push({ origin: eCp.origin, treeSize: eCp.treeSize, rootHex: eCp.rootHashHex, source: `${n}:engineCheckpoint` });
     cps.push({ origin: lv.origin, treeSize: lv.treeSize, rootHex: lv.rootHashHex, source: `${n}:liveCheckpoint` });
@@ -230,12 +260,12 @@ export function runDivergenceAlarm({ rootDir, engineKeyPin, rekorPub, observerPu
   }
 
   const status = alarms.length > 0 ? 'DIVERGENCE' : 'CLEAN';
-  return { status, alarms, notes, observationsChecked: checked, observationsTotal: obsNames.length, checkpointsSeen: seen.size, census };
+  return { status, alarms, authorized, notes, observationsChecked: checked, observationsTotal: obsNames.length, checkpointsSeen: seen.size, census };
 }
 
 // ---- CLI (only runs when this file is executed directly, not on import) ----
 function usage() {
-  console.error('usage: node verify/divergence-alarm.mjs --witness <ledgerRoot> [--pubkey keys/engine_pubkey.json] [--rekor-pubkey keys/rekor_pubkey.pem] [--observer-pubkey keys/observer_pubkey.json]');
+  console.error('usage: node verify/divergence-alarm.mjs --witness <ledgerRoot> [--pubkey keys/engine_pubkey.json] [--rekor-pubkey keys/rekor_pubkey.pem] [--observer-pubkey keys/observer_pubkey.json] [--rotations verify/authorized-rotations.json]');
   process.exit(2);
 }
 
@@ -245,11 +275,13 @@ function main() {
   let pubkeyPath = 'keys/engine_pubkey.json';
   let rekorPubPath = 'keys/rekor_pubkey.pem';
   let observerPubPath = 'keys/observer_pubkey.json';
+  let rotationsPath = 'verify/authorized-rotations.json';
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--witness') rootDir = args[++i];
     else if (args[i] === '--pubkey') pubkeyPath = args[++i];
     else if (args[i] === '--rekor-pubkey') rekorPubPath = args[++i];
     else if (args[i] === '--observer-pubkey') observerPubPath = args[++i];
+    else if (args[i] === '--rotations') rotationsPath = args[++i];
     else usage();
   }
   if (!rootDir) usage();
@@ -269,7 +301,15 @@ function main() {
     process.exit(2);
   }
 
-  const report = runDivergenceAlarm({ rootDir, engineKeyPin, rekorPub, observerPub, observerKeyId });
+  let authorizedRotations;
+  try {
+    authorizedRotations = loadAuthorizedRotations(rotationsPath);
+  } catch (e) {
+    console.error(`SETUP FAIL: authorized-rotations registry unusable: ${e.message}`);
+    process.exit(2);
+  }
+
+  const report = runDivergenceAlarm({ rootDir, engineKeyPin, rekorPub, observerPub, observerKeyId, authorizedRotations });
 
   console.log(`\nGENERATION 6 — divergence alarm  [REPORTED, offline-verified, read-only]`);
   console.log(`status: ${report.status}`);
@@ -283,6 +323,7 @@ function main() {
   if (report.census && Object.keys(report.census).length) {
     console.log(`verdict census: ${Object.entries(report.census).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   }
+  for (const a of report.authorized ?? []) console.log(`  AUTHORIZED: ${a}`);
   for (const n of report.notes) console.log(`  note: ${n}`);
   if (report.status === 'DIVERGENCE') {
     console.log('\nALARM — divergence evidence found:');

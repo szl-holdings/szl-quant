@@ -1100,6 +1100,22 @@ function noteFieldsMirror(text) {
   return { origin: bodyLines[0], treeSize: Number(bodyLines[1]), rootHashHex: Buffer.from(bodyLines[2], 'base64').toString('hex') };
 }
 
+/** Authorized Rekor shard rotations (adjudicated; entries added ONLY by
+ *  reviewed PR with evidence). Absent registry = none authorized (previous
+ *  behavior). Malformed registry = throw (caller fails closed). */
+function loadAuthorizedRotationsMirror(path) {
+  let raw;
+  try { raw = readFileSync(path, 'utf8'); } catch { return []; }
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed?.rotations)) throw new Error('authorized-rotations registry must carry a rotations array');
+  for (const r of parsed.rotations) {
+    if (typeof r?.engineOrigin !== 'string' || typeof r?.liveOrigin !== 'string' || typeof r?.adjudicatedAtIso !== 'string') {
+      throw new Error('authorized-rotations entry missing engineOrigin/liveOrigin/adjudicatedAtIso');
+    }
+  }
+  return parsed.rotations;
+}
+
 function verifyGossip(rootDir, pinnedKey, rekorPubPath2, observerPubPath2) {
   const wDir = join(rootDir, 'witness');
   const gDir = join(wDir, 'gossip');
@@ -1112,6 +1128,13 @@ function verifyGossip(rootDir, pinnedKey, rekorPubPath2, observerPubPath2) {
     return true;
   }
   const fails = [];
+  const accounted = [];
+  let authorizedRotations = [];
+  try {
+    authorizedRotations = loadAuthorizedRotationsMirror('verify/authorized-rotations.json');
+  } catch (e) {
+    fails.push(`authorized-rotations registry unusable: ${e.message} — refusing to adjudicate (fail closed)`);
+  }
   let observerPub = null; let observerKeyId = null; let rekorPub = null;
   try {
     const pin = JSON.parse(readFileSync(observerPubPath2, 'utf8'));
@@ -1161,7 +1184,11 @@ function verifyGossip(rootDir, pinnedKey, rekorPubPath2, observerPubPath2) {
         }
         const bindingAlarm = s.verdict === 'LEDGER_BINDING_MISMATCH' && s.ledger.chainBindingVerified === false && (expected === 'PREFIX_OK' || expected === 'ROOTS_EQUAL');
         if (s.verdict !== expected && !bindingAlarm) { fails.push(`${n}: signed verdict ${s.verdict} ≠ offline recomputation ${expected} — observers may not editorialize`); continue; }
-        if (s.verdict !== 'PREFIX_OK' && s.verdict !== 'ROOTS_EQUAL') fails.push(`${n}: ALARMING verdict ${s.verdict} — signed split-view/binding evidence in the ledger`);
+        if (s.verdict !== 'PREFIX_OK' && s.verdict !== 'ROOTS_EQUAL') {
+          const rot = authorizedRotations.find((r) => s.verdict === 'SHARD_ROTATED' && r.engineOrigin === s.engineCheckpoint?.origin && r.liveOrigin === s.liveCheckpoint?.origin);
+          if (rot) accounted.push(`${n}: AUTHORIZED_ROTATION — adjudicated ${rot.adjudicatedAtIso}: engine shard ${s.engineCheckpoint.origin} -> live shard ${s.liveCheckpoint.origin} (observed ${s.observedAtIso}) — accounted, not silenced`);
+          else fails.push(`${n}: ALARMING verdict ${s.verdict} — signed split-view/binding evidence in the ledger`);
+        }
         censusActual[s.verdict] = (censusActual[s.verdict] ?? 0) + 1;
         liveCps.push({ origin: lv.origin, treeSize: lv.treeSize, rootHex: lv.rootHashHex, source: n });
       } catch (e) { fails.push(`${n}: ${e.message}`); }
@@ -1206,6 +1233,7 @@ function verifyGossip(rootDir, pinnedKey, rekorPubPath2, observerPubPath2) {
     return false;
   }
   console.log(`\nGOSSIP OK  second observer: ${obsNames.length} observation(s) fully re-verified offline (census: ${censusStr}); ${receiptNames.length} engine gossip receipt(s); split-view sweep clean across ${cps.length} checkpoint(s)  [REPORTED — same operator, second vantage point: stated in every receipt]`);
+  for (const a of accounted) console.log(`      ACCOUNTED: ${a}`);
   return true;
 }
 
