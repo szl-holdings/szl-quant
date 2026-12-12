@@ -1131,7 +1131,7 @@ function verifyGossip(rootDir, pinnedKey, rekorPubPath2, observerPubPath2) {
   const accounted = [];
   let authorizedRotations = [];
   try {
-    authorizedRotations = loadAuthorizedRotationsMirror('verify/authorized-rotations.json');
+    authorizedRotations = loadAuthorizedRotationsMirror(join(dirname(fileURLToPath(import.meta.url)), 'authorized-rotations.json'));
   } catch (e) {
     fails.push(`authorized-rotations registry unusable: ${e.message} — refusing to adjudicate (fail closed)`);
   }
