@@ -37,6 +37,10 @@
 [Product](https://a-11-oy.com) · [Proof](https://a11oy.net) · [GitHub organization](https://github.com/szl-holdings)
 <!-- /szl:header -->
 
+## Scope and data boundary
+
+szl-quant is an advisory, PAPER ONLY research system, not financial advice. It emits signed research signals and keeps a simulated paper book; order execution, exchange/wallet integration and custody do not exist. Backtest results are measured replays of real history and predict nothing. Clinical status and clinical-data handling are UNKNOWN: the excerpt does not describe the repository as non-clinical or state whether PHI or patient data are accepted.
+
 ## Why this exists
 
 Solana "calls" accounts post unverifiable, hindsight-editable wins.
