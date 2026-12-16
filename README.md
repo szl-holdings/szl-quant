@@ -157,7 +157,7 @@ SZL_QUANT_KEY=… node tools/sft-export.mjs   # deterministic: same receipts →
   downsampling (1-in-7 per stream) is declared, not hidden.
 - Published as [`SZLHOLDINGS/szl-quant-sft-v1`](https://huggingface.co/datasets/SZLHOLDINGS/szl-quant-sft-v1);
   consumed by the training bridge at
-  [`szl-holdings/szl-gpu-bridge`](https://github.com/szl-holdings/szl-gpu-bridge),
+  `szl-holdings/szl-gpu-bridge` (private repository; link removed),
   which extends the chain: dataset receipt → signed job spec → on-metal
   training receipt → eval receipt.
 
