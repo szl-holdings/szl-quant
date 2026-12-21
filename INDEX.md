@@ -9,17 +9,17 @@ Verify any entry independently:
 node verify/verify.mjs --pubkey keys/engine_pubkey.json --dir ledger/<run-dir>/
 ```
 
-Runs recorded: 639 · receipts: 6999 (MEASURED from files present; cron is best-effort, gaps are honest)
+Runs recorded: 640 · receipts: 7010 (MEASURED from files present; cron is best-effort, gaps are honest)
 
-Track record (latest, MEASURED from verified receipts only): +1d n=0 hit=— pending=0 · +7d n=0 hit=— pending=0 · no-calls(BLOCKED)=2137 — a past frequency, NOT a prediction
+Track record (latest, MEASURED from verified receipts only): +1d n=0 hit=— pending=0 · +7d n=0 hit=— pending=0 · no-calls(BLOCKED)=2140 — a past frequency, NOT a prediction
 
-Hash chain: 637 link(s), head seq 637 sha256 f5c71fd448f6… — every sealed run tamper-evident; walk it: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --chain ledger/`
+Hash chain: 638 link(s), head seq 638 sha256 518cab212941… — every sealed run tamper-evident; walk it: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --chain ledger/`
 
-Paper book (MODELED, paper-only — NOT real funds): seq 631 · equity $10000.000000 · open positions 0 · fills this run 0 · replay it: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --book ledger/`
+Paper book (MODELED, paper-only — NOT real funds): seq 632 · equity $10000.000000 · open positions 0 · fills this run 0 · replay it: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --book ledger/`
 
-Refusal record (MEASURED): latest run BLOCKED 3/6 — liquidity×3 · lifetime (recorded runs) 2102/3774 — liquidity×1532 conviction×800 history×6 · a refusal is a decision, not an absence · replay: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --refusals ledger/`
+Refusal record (MEASURED): latest run BLOCKED 3/6 — liquidity×3 · lifetime (recorded runs) 2105/3780 — liquidity×1535 conviction×800 history×6 · a refusal is a decision, not an absence · replay: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --refusals ledger/`
 
-External witness (REPORTED, SET + Merkle inclusion + log consistency offline-verifiable): chain head seq 637 anchored in Rekor — logIndex 4523723764, uuid 3f28651b144fe93c… · heads anchored 637/637 · inclusion proven offline 637/637 · log consistency 635/636 adjacent checkpoint pair(s) receipted · second witness (RFC 3161) 637/637 head(s) countersigned · cross-witness gossip 625 observation(s) from a second scheduled observer · an anchored head cannot be silently truncated · check: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --witness .`
+External witness (REPORTED, SET + Merkle inclusion + log consistency offline-verifiable): chain head seq 638 anchored in Rekor — logIndex 4527807162, uuid 3f28651b144fe93c… · heads anchored 638/638 · inclusion proven offline 638/638 · log consistency 636/637 adjacent checkpoint pair(s) receipted · second witness (RFC 3161) 638/638 head(s) countersigned · cross-witness gossip 626 observation(s) from a second scheduled observer · an anchored head cannot be silently truncated · check: `node verify/verify.mjs --pubkey keys/engine_pubkey.json --witness .`
 
 | run (UTC) | receipts |
 |---|---|
@@ -662,5 +662,6 @@ External witness (REPORTED, SET + Merkle inclusion + log consistency offline-ver
 | 20261220T182609Z_run642 | 11 |
 | 20261221T004757Z_run643 | 11 |
 | 20261221T064126Z_run644 | 11 |
+| 20261221T122851Z_run645 | 11 |
 
 _Advisory research output. NOT financial advice. No execution, no custody._
